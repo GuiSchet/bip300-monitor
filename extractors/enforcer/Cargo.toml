@@ -9,7 +9,7 @@ description = "Publishes live BIP300/301 enforcer events to NATS"
 
 [dependencies]
 bitcoin = { workspace = true }
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 anyhow = { workspace = true }
 clap = { workspace = true }
 futures-util = { workspace = true }
