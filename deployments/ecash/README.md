@@ -229,14 +229,17 @@ reference with `scripts/check-lock.sh`.
 
 `VERSIONS.mainnet.lock.example` was a **candidate** (`RELEASE_STATUS=candidate`)
 until block `973728` was mined on 2026-10-29; it is now `ready` with that
-block's hash. It locks the node (`master` at `5bd8690`, the 288-block retarget from the fork; image pinned by its `sha-` tag), the
-fork height `973728`, magic `eca5dcb7`, the mainnet peers, the
-height-`965000` snapshot with both of its hashes, the monitor images built
-from `5997c22`, the first whose extractor expects v1.0.0's mainnet thresholds, and the
-enforcer v1.0.0 `f13e4e2` (`ENFORCER_NETWORK_ARG=--fork=ecash` from #666, the
-mempool re-sync from #662, and eCash's withdrawal thresholds 12096/6048 from
-#685; earlier commits such as `d9d9ba8` apply Bitcoin's on mainnet), listed in
-`proto/upstream/README.md` after `check-proto-vendor.sh --online`. It leaves as
+block's hash. It locks the node (`ecash-v1.2.0-core32.1` at `c8474e0`, the
+eCash commits on Bitcoin Core v32.1 up to the 288-block retarget from the fork;
+image pinned by its `sha-` tag; `ECASH_NODE_EXPECTED_VERSION=32`), the fork
+height `973728`, magic `eca5dcb7`, the mainnet peers, the height-`965000`
+snapshot with both of its hashes, the monitor images built from `56b9418`, and
+the enforcer v1.0.1 `9c82499` (v1.0.0's `ENFORCER_NETWORK_ARG=--fork=ecash`
+from #666, mempool re-sync from #662 and eCash withdrawal thresholds
+12096/6048 from #685, plus Bitcoin Core 32 support from #693; v1.0.0 refuses a
+Core 32 node, and commits before it such as `d9d9ba8` apply Bitcoin's
+thresholds on mainnet), listed in `proto/upstream/README.md` after
+`check-proto-vendor.sh --online`. It leaves as
 `REPLACE_WITH_` only what did not exist yet, which `check-lock.sh` listed:
 `ECASH_ACTIVATION_BLOCK_HASH`, the hash of block `973728`.
 

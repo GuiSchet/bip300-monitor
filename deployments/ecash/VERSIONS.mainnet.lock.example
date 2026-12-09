@@ -5,7 +5,7 @@ RELEASE_STATUS=ready
 # Reviewed mainnet lock reference. On the mainnet host the active VERSIONS.lock
 # must match these immutable network and artifact values.
 LOCK_FORMAT=5
-LOCKED_AT=2026-10-29
+LOCKED_AT=2026-12-09
 
 NETWORK_ID=mainnet
 ECASH_NODE_CHAIN=main
@@ -20,24 +20,30 @@ ECASH_TIP_HEIGHT_URL=none
 ECASH_EXPECTED_DATA_BYTES=1200000000000
 ECASH_MIN_FREE_PERCENT=20
 
-# Official eCash mainnet source and image reviewed on 2026-10-27: master is
-# Bitcoin Core v31.1 plus the eCash commits, up to the 288-block dampened
-# retarget from the fork height (5bd8690), built by the node's CI as latest and
-# as the immutable sha- tag pinned here (same digest).
+# Official eCash mainnet source and image reviewed on 2026-12-09: release
+# ecash-v1.2.0-core32.1 (c8474e0), the same eCash commits as
+# ecash-v1.1.0-core31.1 (5bd8690, the previous pin) rebased onto Bitcoin Core
+# v32.1, up to the 288-block dampened retarget from the fork height. master was
+# rewritten to it; 5bd8690 survives only as its tag. The node's CI built it as
+# latest and as the immutable sha- tag pinned here (same digest); it reports
+# "eCash daemon version v1.2.0 (Bitcoin Core v32.1.0)", and getnetworkinfo
+# still gives the Core version, hence the expected major 32.
 ECASH_NODE_REPO=https://github.com/ecash-com/bitcoin.git
 ECASH_NODE_BRANCH=master
-ECASH_NODE_COMMIT=5bd8690fab60c0d3490a8abab1f1a601524be073
-ECASH_NODE_IMAGE=ghcr.io/ecash-com/bitcoin:sha-5bd8690@sha256:a1025984e40bbaeb83ce2adb373115b87ac4a3a42af1d0a29fc8e2c2057f15d8
-ECASH_NODE_EXPECTED_VERSION=31
+ECASH_NODE_COMMIT=c8474e0b4f2be9b470c46598a5a6a3e55a85b765
+ECASH_NODE_IMAGE=ghcr.io/ecash-com/bitcoin:sha-c8474e0@sha256:1b78b2d0d1899ccaf87c9f5d41c8b006a5c8c9931c0d36b8b7ffdcc7e62ce222
+ECASH_NODE_EXPECTED_VERSION=32
 
 ENFORCER_REPO=https://github.com/LayerTwo-Labs/bip300301_enforcer.git
 ENFORCER_BRANCH=master
-# Enforcer v1.0.0 (2026-10-28): --fork from #666, the mempool re-sync from
-# #662, and eCash mainnet's own withdrawal thresholds, 12096/6048 (#685).
+# Enforcer v1.0.1 (2026-10-29): v1.0.0 (--fork from #666, the mempool re-sync
+# from #662, and eCash mainnet's own withdrawal thresholds, 12096/6048, from
+# #685) plus support for Bitcoin Core 32 (#693: supported majors 32/31/30 and
+# the bitcoin-jsonrpsee client for v32.1). v1.0.0 refuses a Core 32 node.
 # Earlier commits, d9d9ba8 included, apply Bitcoin's 26300/13150 on mainnet.
-ENFORCER_UPSTREAM_REVIEWED_COMMIT=f13e4e2ae045ebe4d80d35de7216dc1810fc2b9d
-ENFORCER_COMMIT=f13e4e2ae045ebe4d80d35de7216dc1810fc2b9d
-ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-f13e4e2ae045@sha256:816059efe0fcf976999c95db2bba8b986b1847b5de715178bb25c5f1629bfd7a
+ENFORCER_UPSTREAM_REVIEWED_COMMIT=9c82499f91a010e22e3f31755b3799d7da246895
+ENFORCER_COMMIT=9c82499f91a010e22e3f31755b3799d7da246895
+ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-9c82499f91a0@sha256:3f03856a37ce6897127577a4aae58299c416121bcd4c3faf5e9aa4fab144d404
 ENFORCER_NETWORK_ARG=--fork=ecash
 ENFORCER_API_NETWORK=NETWORK_MAINNET
 
@@ -50,18 +56,22 @@ POSTGRES_USER=bip300_monitor
 # Keep contract, source commit, and both immutable image
 # digests together.
 MONITOR_EVENT_CONTRACT_VERSION=9
-# The first images whose extractor expects enforcer v1.0.0's mainnet thresholds.
-MONITOR_IMAGE_COMMIT=5997c22029f87f57c0e08c143215a0e9920b0341
-ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-5997c22029f8@sha256:8c85ac478ceabb4547cfcb92fbe34a812c4de313b2352ef8a6941e6e22f302c3
-EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-5997c22029f8@sha256:da5f2457826d86143cf4e5dd427d258339dfea4ad6b17091d4c037d916ace2f3
+# Images from 56b9418: the crates past the RustSec advisories of 2026-12
+# (#44: rustls, rustls-webpki, h2, serde_json, url) and base images written in
+# the Dockerfile's FROM lines (#45). The extractor still expects the v1.0.x
+# mainnet thresholds.
+MONITOR_IMAGE_COMMIT=56b941832300aa513a38e11dd273cb174a56d668
+ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-56b941832300@sha256:1cf25fba360fe2c5000d880c1b06481ac60e36e1e781d86e6eea0e0da65bdeaa
+EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-56b941832300@sha256:eaafb107111931e6424d5e114f6f39b8a37cae8b624aca5b8a259c0fa0f1396c
 
 JUST_VERSION=1.57.0
 JUST_TARGET=x86_64-unknown-linux-musl
 JUST_SHA256=45b548094283cb9739af8f13273b8cddeee869f5b4ef2bb631b1f311cb566155
 
-# The official node (ecash-v1.0.0-core31.1) commits to the Bitcoin
-# height-965000 UTXO set, the newest it knows, which leaves the fewest blocks
-# to fetch before the fork. eCash publishes the file at releases.ecash.com
+# The official node commits to the Bitcoin height-965000 UTXO set, the newest
+# it knows, which leaves the fewest blocks to fetch before the fork (an eCash
+# commit up to ecash-v1.1.0-core31.1; from ecash-v1.2.0-core32.1, Bitcoin Core
+# v32.1's own entry, with the same hashes). eCash publishes the file at releases.ecash.com
 # (SHA256SUMS, utxo-965000.json) and Bitcoin Core's #36196 snapshot is the same
 # file. The UTXO contents are shared history, but snapshot format v2 embeds
 # Bitcoin's network magic. snapshot.sh verifies the source and rewrites only

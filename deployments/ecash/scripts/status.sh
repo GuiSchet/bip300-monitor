@@ -90,7 +90,7 @@ fi
 
 info "peers"
 node_cli getpeerinfo |
-    jq '[.[] | {addr, inbound, startingheight, synced_headers, synced_blocks}]'
+    jq '[.[] | {addr, inbound, synced_headers, synced_blocks}]'
 
 if ! service_is_running enforcer; then
     if [[ "${monitoring_ready}" == true ]]; then
