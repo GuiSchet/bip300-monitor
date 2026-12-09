@@ -1,0 +1,60 @@
+name: Upstream watch
+
+# Dependabot cannot read VERSIONS.*.lock*, so this reports newer node,
+# enforcer, Postgres and NATS releases than the mainnet lock pins in one issue,
+# kept up to date and closed once the lock catches up.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Compare the mainnet lock with upstream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report and file the findings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Upstream releases newer than the mainnet lock"
+        run: |
+          set -euo pipefail
+
+          findings="$(./.github/scripts/upstream-watch.sh)"
+          issue="$(gh issue list --state open --search "in:title \"${TITLE}\"" \
+            --json number,title --jq ".[] | select(.title == env.TITLE) | .number" | head -n 1)"
+
+          if [[ -z "${findings}" ]]; then
+            echo "The mainnet lock is current."
+            if [[ -n "${issue}" ]]; then
+              gh issue close "${issue}" --comment "The mainnet lock now matches upstream."
+            fi
+            exit 0
+          fi
+
+          body="$(printf '%s\n\n%s\n\n%s\n' \
+            "Upstream has releases newer than \`deployments/ecash/VERSIONS.mainnet.lock.example\` pins:" \
+            "${findings}" \
+            "Reported by the upstream-watch workflow on $(date -u +%F); it updates this issue weekly and closes it once the lock catches up.")"
+          echo "${body}"
+
+          if [[ -n "${issue}" ]]; then
+            gh issue edit "${issue}" --body "${body}"
+          else
+            gh issue create --title "${TITLE}" --body "${body}"
+          fi

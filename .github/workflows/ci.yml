@@ -135,11 +135,11 @@ jobs:
 
           channel="$(grep -oE '^channel = "[0-9]+\.[0-9]+\.[0-9]+"' \
             rust-toolchain.toml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
-          image="$(grep -oE '^ARG RUST_IMAGE=rust:[0-9]+\.[0-9]+\.[0-9]+' \
+          image="$(grep -oE '^FROM rust:[0-9]+\.[0-9]+\.[0-9]+' \
             Dockerfile | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)"
 
           if [[ -z "${channel}" ]] || [[ -z "${image}" ]]; then
-            echo "::error::could not read the toolchain channel or the RUST_IMAGE tag"
+            echo "::error::could not read the toolchain channel or the builder image tag"
             exit 1
           fi
 

@@ -110,12 +110,15 @@ Useful build arguments, all optional:
 | `CARGO_BUILD_JOBS` | `2` | build parallelism |
 | `VCS_REF` | `unknown` | `org.opencontainers.image.revision` label |
 | `VERSION` | `0.1.0` | `org.opencontainers.image.version` label |
-| `RUST_IMAGE` | pinned by digest | build toolchain image |
-| `RUNTIME_IMAGE` | pinned by digest | runtime base image |
 
-`RUST_IMAGE` must stay in step with `rust-toolchain.toml`; the `quality` CI job
-fails when the two disagree, and the build copies `rust-toolchain.toml` into the
-image so rustup resolves the same toolchain CI validated.
+The builder (`rust`) and runtime (`debian:bookworm-slim`) base images are
+written in the Dockerfile's `FROM` lines, pinned by digest, so Dependabot can
+refresh their digests. The `rust` tag must stay in step with
+`rust-toolchain.toml`; the `quality` CI job fails when the two disagree, and the
+build copies `rust-toolchain.toml` into the image so rustup resolves the same
+toolchain CI validated. Dependabot ignores `rust` version changes: a toolchain
+bump moves `rust-toolchain.toml`, this Dockerfile and the official enforcer's
+build image together, by hand.
 
 Run the same smoke test CI runs:
 
