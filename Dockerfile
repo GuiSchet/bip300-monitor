@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1
 
-ARG RUST_IMAGE=rust:1.96.0-bookworm@sha256:5e2214abe154fe26e39f64488952e5c991eeed1d6d6da7cc8381ae83927f0cfc
-ARG RUNTIME_IMAGE=debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
-
-FROM ${RUST_IMAGE} AS builder
+# Base images are written in the FROM lines, pinned by digest, so Dependabot
+# can refresh them. The rust tag must match rust-toolchain.toml (CI checks it).
+FROM rust:1.96.0-bookworm@sha256:5e2214abe154fe26e39f64488952e5c991eeed1d6d6da7cc8381ae83927f0cfc AS builder
 
 ARG CARGO_BUILD_JOBS=2
 
@@ -19,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # rust-toolchain.toml has to reach the build, or the image silently compiles
-# with the RUST_IMAGE toolchain while CI validates a different one.
+# with the builder image's toolchain while CI validates a different one.
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY proto ./proto
 COPY shared ./shared
@@ -43,7 +42,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
       /src/target/release/event-logger \
       /out/
 
-FROM ${RUNTIME_IMAGE} AS runtime
+FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818 AS runtime
 
 ARG VCS_REF=unknown
 ARG VERSION=0.1.0

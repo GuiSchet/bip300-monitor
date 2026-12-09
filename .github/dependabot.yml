@@ -1,0 +1,58 @@
+# Dependabot version updates. Security updates are enabled in the repository
+# settings and are not delayed by the cooldown.
+#
+# Not covered here, because Dependabot cannot read them: the node, enforcer,
+# NATS and Postgres pins in deployments/ecash/VERSIONS.*.lock*, which the
+# upstream-watch workflow reports instead, and the Rust toolchain, which moves
+# rust-toolchain.toml, the Dockerfile and the official enforcer build image
+# together by hand (CI fails when the first two disagree).
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # Base image digests. The official enforcer's build image follows the
+  # enforcer's own toolchain, so rust only ever moves by digest.
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /deployments/ecash/images
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: rust
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+    groups:
+      base-images:
+        patterns:
+          - "*"
