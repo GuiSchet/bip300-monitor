@@ -233,7 +233,7 @@ block's hash. It locks the node (`ecash-v1.2.0-core32.1` at `c8474e0`, the
 eCash commits on Bitcoin Core v32.1 up to the 288-block retarget from the fork;
 image pinned by its `sha-` tag; `ECASH_NODE_EXPECTED_VERSION=32`), the fork
 height `973728`, magic `eca5dcb7`, the mainnet peers, the height-`965000`
-snapshot with both of its hashes, the monitor images built from `56b9418`, and
+snapshot with both of its hashes, the monitor images built from `7eb469f`, NATS `2.14.10`, and
 the enforcer v1.0.1 `9c82499` (v1.0.0's `ENFORCER_NETWORK_ARG=--fork=ecash`
 from #666, mempool re-sync from #662 and eCash withdrawal thresholds
 12096/6048 from #685, plus Bitcoin Core 32 support from #693; v1.0.0 refuses a

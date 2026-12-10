@@ -5,7 +5,7 @@ RELEASE_STATUS=ready
 # Reviewed mainnet lock reference. On the mainnet host the active VERSIONS.lock
 # must match these immutable network and artifact values.
 LOCK_FORMAT=5
-LOCKED_AT=2026-12-09
+LOCKED_AT=2026-12-10
 
 NETWORK_ID=mainnet
 ECASH_NODE_CHAIN=main
@@ -47,7 +47,7 @@ ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-9c82499f91a0@sha2
 ENFORCER_NETWORK_ARG=--fork=ecash
 ENFORCER_API_NETWORK=NETWORK_MAINNET
 
-NATS_IMAGE=docker.io/library/nats:2.14.3-alpine@sha256:c11af972c99ae542de8925e6a7d9c533aa1eb039660420d2074beed6089b3bf0
+NATS_IMAGE=docker.io/library/nats:2.14.10-alpine@sha256:311da47e2f31c26e99c623cd78d486a1e8ab039c49b32652770bb91a4f70512e
 POSTGRES_IMAGE=docker.io/library/postgres:18.7-alpine@sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015
 POSTGRES_DB=bip300_monitor
 POSTGRES_USER=bip300_monitor
@@ -56,13 +56,13 @@ POSTGRES_USER=bip300_monitor
 # Keep contract, source commit, and both immutable image
 # digests together.
 MONITOR_EVENT_CONTRACT_VERSION=9
-# Images from 56b9418: the crates past the RustSec advisories of 2026-12
-# (#44: rustls, rustls-webpki, h2, serde_json, url) and base images written in
-# the Dockerfile's FROM lines (#45). The extractor still expects the v1.0.x
-# mainnet thresholds.
-MONITOR_IMAGE_COMMIT=56b941832300aa513a38e11dd273cb174a56d668
-ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-56b941832300@sha256:1cf25fba360fe2c5000d880c1b06481ac60e36e1e781d86e6eea0e0da65bdeaa
-EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-56b941832300@sha256:eaafb107111931e6424d5e114f6f39b8a37cae8b624aca5b8a259c0fa0f1396c
+# Images from 7eb469f: 56b9418 plus the Dependabot updates of 2026-12-10
+# (#47-#51: async-nats 0.53, reqwest 0.13, sha2 0.11, the bookworm-slim base
+# digest, CI actions). The extractor still expects the v1.0.x mainnet
+# thresholds.
+MONITOR_IMAGE_COMMIT=7eb469fc055f16583031aa1b6c3fb26828fd5e46
+ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-7eb469fc055f@sha256:fb88921dbe9851673b99a2e903335e2f231c59b465665b20575705191f742d59
+EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-7eb469fc055f@sha256:5e05d382b8c8750a63ab26ef2a14b02aac8a591f4aee2762cf9afb4c47df2c3e
 
 JUST_VERSION=1.57.0
 JUST_TARGET=x86_64-unknown-linux-musl
