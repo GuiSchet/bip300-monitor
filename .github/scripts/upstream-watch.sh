@@ -64,11 +64,18 @@ if [[ -n "${postgres_newest}" && "${postgres_newest}" != "${postgres_tag}" ]]; t
         "${postgres_newest}" "${postgres_tag}"
 fi
 
-# NATS_IMAGE=docker.io/library/nats:2.14.3-alpine@sha256:...
+# NATS_IMAGE=docker.io/library/nats:2.14.10-alpine@sha256:...
 nats_tag="$(lock_value NATS_IMAGE | sed -E 's/^[^:]+:([^@]+)@.*/\1/')"
 nats_major="${nats_tag%%.*}"
 nats_newest="$(newest_hub_tag nats "${nats_major}." "^${nats_major}\.[0-9]+\.[0-9]+-alpine$")"
 if [[ -n "${nats_newest}" && "${nats_newest}" != "${nats_tag}" ]]; then
     printf -- '- **NATS**: `nats:%s` is out; the lock pins `%s`.\n' \
         "${nats_newest}" "${nats_tag}"
+fi
+# A patch of the pinned minor line, so it is not missed behind a newer minor.
+nats_minor="$(sed -E 's/^([0-9]+\.[0-9]+)\..*/\1/' <<<"${nats_tag}")"
+nats_patch="$(newest_hub_tag nats "${nats_minor}." "^${nats_minor//./\\.}\.[0-9]+-alpine$")"
+if [[ -n "${nats_patch}" && "${nats_patch}" != "${nats_tag}" && "${nats_patch}" != "${nats_newest}" ]]; then
+    printf -- '- **NATS**: patch `nats:%s` is out for the pinned `%s` line; the lock pins `%s`.\n' \
+        "${nats_patch}" "${nats_minor}" "${nats_tag}"
 fi
