@@ -1538,6 +1538,27 @@ async fn collect_bmm_sample<S: BmmSource>(
     bail!("mainchain tip changed during every BMM snapshot attempt")
 }
 
+/// Announce `tip` unless another worker moved the channel past `previous`, the
+/// tip this caller compared against, while it was recording its own reading.
+///
+/// The poll and the global stream both announce here. A second announcement of
+/// one block reaches the slot workers with no event left to arrive, and a late
+/// one would put an older tip back. A newer tip dropped here is announced by the
+/// next poll.
+pub(crate) fn announce_tip(
+    tip_tx: &watch::Sender<ObservedBlock>,
+    previous: &ObservedBlock,
+    tip: ObservedBlock,
+) {
+    tip_tx.send_if_modified(|current| {
+        if current != previous || *current == tip {
+            return false;
+        }
+        *current = tip;
+        true
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn announce_tip_changes<S, O, F, E, EF>(
     mut source: S,
@@ -1569,7 +1590,8 @@ where
                 let previous = tip_tx.borrow().clone();
                 let moved = previous.hash != tip.hash;
                 let recovered = std::mem::take(&mut read_failed);
-                observe(tip.clone(), moved.then_some(previous), moved, recovered).await?;
+                let observed_previous = moved.then(|| previous.clone());
+                observe(tip.clone(), observed_previous, moved, recovered).await?;
 
                 // A read that succeeded is the proof the healthcheck wants: the
                 // process is scheduling and the enforcer is answering. A tip
@@ -1581,7 +1603,7 @@ where
                 // still mark the channel changed, and the state worker would
                 // wake once per tick for nothing.
                 if moved {
-                    let _ = tip_tx.send(tip.clone());
+                    announce_tip(&tip_tx, &previous, tip.clone());
                 }
                 if *block_tx.borrow() != tip.hash {
                     tracing::debug!(
@@ -1794,6 +1816,7 @@ where
 {
     let mut live_events = 0_u64;
     let mut checked_live_events = 0_u64;
+    let mut connected_hash: Option<Vec<u8>> = None;
     let mut stalled_tip = None;
     let mut stall_deadline = None;
 
@@ -1807,15 +1830,19 @@ where
                 }
 
                 let tip = tip_rx.borrow_and_update().clone();
-                if live_events == checked_live_events {
+                // The stream can run ahead of the tip channel, so a tip it has
+                // already delivered leaves no event to wait for.
+                let delivered = connected_hash.as_ref() == Some(&tip.hash);
+                if live_events == checked_live_events && !delivered {
                     stalled_tip = Some(tip);
                     stall_deadline.get_or_insert_with(|| Instant::now() + stall_timeout);
                 } else {
-                    // At least one durable live event arrived since the previous
-                    // polled tip. The independent historical reconciliation
-                    // verifies the complete range, so activity is enough here;
-                    // requiring a matching hash would falsely fail on a pure
-                    // disconnect, whose event does not name the resulting tip.
+                    // This block was delivered, or at least one durable live
+                    // event arrived since the previous announced tip. The
+                    // independent historical reconciliation verifies the
+                    // complete range, so activity is enough here; requiring a
+                    // matching hash would falsely fail on a pure disconnect,
+                    // whose event does not name the resulting tip.
                     stalled_tip = None;
                     stall_deadline = None;
                 }
@@ -1850,11 +1877,17 @@ where
             .with_context(|| format!("converting a live event for sidechain {sidechain}"))?;
         let anchor = state::block_anchor(&payload)
             .with_context(|| format!("anchoring a live event for sidechain {sidechain}"))?;
+        let connected = matches!(
+            payload.event,
+            Some(events::enforcer_event::Event::BlockConnected(_))
+        )
+        .then(|| anchor.hash.clone());
         let event = envelope(payload, anchor)?;
         publish(event)
             .await
             .with_context(|| format!("forwarding a live event for sidechain {sidechain}"))?;
         live_events = live_events.saturating_add(1);
+        connected_hash = connected;
         stalled_tip = None;
         stall_deadline = None;
     }
@@ -3048,6 +3081,103 @@ mod tests {
             .expect("clean worker shutdown");
     }
 
+    /// Run a slot stream that delivers `events` and then stays silent, announce
+    /// `tips` once all of them are published, and report how the worker ends:
+    /// `None` while it keeps running well past the stall timeout.
+    async fn outcome_of_tips_after_events(
+        events: Vec<mainchain::SubscribeEventsResponse>,
+        tips: &[u8],
+    ) -> Option<anyhow::Result<()>> {
+        const STALL_TIMEOUT: Duration = Duration::from_millis(40);
+
+        let (_shutdown_tx, shutdown_rx) = watch::channel(false);
+        let (tip_tx, tip_rx) = watch::channel(observed_tip(0x11));
+        let (published_tx, mut published_rx) = watch::channel(0_usize);
+        let expected = events.len();
+        let stream = stream::iter(events.into_iter().map(Ok)).chain(stream::pending());
+        let mut worker = tokio::spawn(forward_stream(
+            9,
+            stream,
+            tip_rx,
+            STALL_TIMEOUT,
+            shutdown_rx,
+            move |_event| {
+                published_tx.send_modify(|published| *published += 1);
+                async { Ok(()) }
+            },
+        ));
+        timeout(
+            Duration::from_secs(1),
+            published_rx.wait_for(|published| *published == expected),
+        )
+        .await
+        .expect("every event is published")
+        .expect("the stream worker is running");
+
+        for tip in tips {
+            tip_tx.send_replace(observed_tip(*tip));
+            // A watch channel keeps only the newest value, so let the worker
+            // see this announcement before the next one replaces it.
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+
+        match timeout(STALL_TIMEOUT * 4, &mut worker).await {
+            Ok(result) => Some(result.expect("join stream worker")),
+            Err(_) => {
+                worker.abort();
+                None
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_repeated_tip_announcement_does_not_arm_the_watchdog() {
+        let outcome =
+            outcome_of_tips_after_events(vec![connected(0x22, 0x11, 996_260)], &[0x22, 0x22]).await;
+        assert!(
+            outcome.is_none(),
+            "the stream already delivered this block: {outcome:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn blocks_delivered_before_their_tips_do_not_arm_the_watchdog() {
+        let outcome = outcome_of_tips_after_events(
+            vec![
+                connected(0x22, 0x11, 996_260),
+                connected(0x33, 0x22, 996_261),
+            ],
+            &[0x22, 0x33],
+        )
+        .await;
+        assert!(
+            outcome.is_none(),
+            "the stream was ahead of the tip channel: {outcome:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_goes_silent_after_delivering_blocks_still_fails() {
+        let error =
+            outcome_of_tips_after_events(vec![connected(0x22, 0x11, 996_260)], &[0x22, 0x33])
+                .await
+                .expect("a stalled stream ends its worker")
+                .expect_err("a block that never arrives must fail");
+        assert!(error.to_string().contains(&hex::encode([0x33; 32])));
+    }
+
+    #[tokio::test]
+    async fn a_disconnected_block_no_longer_counts_as_delivered() {
+        let error = outcome_of_tips_after_events(
+            vec![connected(0x22, 0x11, 996_260), disconnected(0x22)],
+            &[0x33, 0x22],
+        )
+        .await
+        .expect("a stalled stream ends its worker")
+        .expect_err("a reconnected block needs its own event");
+        assert!(error.to_string().contains(&hex::encode([0x22; 32])));
+    }
+
     #[tokio::test]
     async fn a_stream_status_error_is_fatal() {
         let (_shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -3445,6 +3575,76 @@ mod tests {
             .expect("the tip worker reacts to shutdown")
             .expect("join tip worker")
             .expect("clean tip worker shutdown");
+    }
+
+    /// The global stream's worker announces `rival` while the poll is still
+    /// recording its own first moved tip. Returns the tip left in the channel
+    /// and whether anything was announced after the rival's.
+    async fn tip_channel_after_a_rival_announcement(
+        polled: Vec<Vec<u8>>,
+        rival: u8,
+    ) -> (Vec<u8>, bool) {
+        let (block_tx, _block_rx) = watch::channel(vec![0x11; 32]);
+        let (tip_tx, mut tip_rx) = watch::channel(observed_tip(0x11));
+        let (_shutdown_tx, shutdown_rx) = watch::channel(false);
+        let rival_tx = tip_tx.clone();
+        let seen = Arc::new(Notify::new());
+        let rival_seen = Arc::clone(&seen);
+
+        let worker = tokio::spawn(announce_tip_changes(
+            FakeTipSource::new(polled),
+            TEST_TIP_INTERVAL,
+            Heartbeat::new(None),
+            block_tx,
+            tip_tx,
+            shutdown_rx,
+            move |_tip, _previous, moved, _recovered| {
+                let rival_tx = rival_tx.clone();
+                let rival_seen = Arc::clone(&rival_seen);
+                async move {
+                    if moved && rival_tx.borrow().hash == vec![0x11; 32] {
+                        rival_tx.send_replace(observed_tip(rival));
+                        // Hold the record open until the rival's tip was consumed,
+                        // or the channel would merge both announcements into one.
+                        rival_seen.notified().await;
+                    }
+                    Ok(())
+                }
+            },
+            |_error| async {},
+        ));
+
+        timeout(Duration::from_secs(1), tip_rx.changed())
+            .await
+            .expect("the rival's tip is announced")
+            .expect("the tip channel stays open");
+        assert_eq!(tip_rx.borrow_and_update().hash, vec![rival; 32]);
+        seen.notify_one();
+
+        let announced_again = timeout(TEST_QUIET_WINDOW, tip_rx.changed()).await.is_ok();
+        worker.abort();
+        let tip = tip_rx.borrow().hash.clone();
+        (tip, announced_again)
+    }
+
+    #[tokio::test]
+    async fn a_tip_announced_while_it_was_being_recorded_is_not_announced_twice() {
+        let (tip, announced_again) =
+            tip_channel_after_a_rival_announcement(vec![vec![0x22; 32]], 0x22).await;
+        assert_eq!(tip, vec![0x22; 32]);
+        assert!(
+            !announced_again,
+            "a second announcement arms every slot's stall watchdog"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_slowly_recorded_tip_does_not_replace_a_newer_one() {
+        let (tip, announced_again) =
+            tip_channel_after_a_rival_announcement(vec![vec![0x22; 32], vec![0x33; 32]], 0x33)
+                .await;
+        assert_eq!(tip, vec![0x33; 32]);
+        assert!(!announced_again, "the older tip must be dropped");
     }
 
     #[tokio::test]

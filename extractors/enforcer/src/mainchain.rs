@@ -110,7 +110,7 @@ async fn reconcile_tip(
                     )
                     .await?;
                 block_tx.send_replace(tip.hash.clone());
-                tip_tx.send_replace(tip);
+                crate::runtime::announce_tip(tip_tx, &prior, tip);
             }
             recorder
                 .record_worker_success(ExtractorWorker::MainchainEvents)
