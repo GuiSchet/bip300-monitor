@@ -5,7 +5,7 @@ RELEASE_STATUS=ready
 # Reviewed mainnet lock reference. On the mainnet host the active VERSIONS.lock
 # must match these immutable network and artifact values.
 LOCK_FORMAT=5
-LOCKED_AT=2026-12-10
+LOCKED_AT=2026-12-16
 
 NETWORK_ID=mainnet
 ECASH_NODE_CHAIN=main
@@ -56,13 +56,12 @@ POSTGRES_USER=bip300_monitor
 # Keep contract, source commit, and both immutable image
 # digests together.
 MONITOR_EVENT_CONTRACT_VERSION=9
-# Images from 7eb469f: 56b9418 plus the Dependabot updates of 2026-12-10
-# (#47-#51: async-nats 0.53, reqwest 0.13, sha2 0.11, the bookworm-slim base
-# digest, CI actions). The extractor still expects the v1.0.x mainnet
+# Images from 253815f: 7eb469f plus #54, which stops a tip announced twice from
+# restarting the extractor. The extractor still expects the v1.0.x mainnet
 # thresholds.
-MONITOR_IMAGE_COMMIT=7eb469fc055f16583031aa1b6c3fb26828fd5e46
-ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-7eb469fc055f@sha256:fb88921dbe9851673b99a2e903335e2f231c59b465665b20575705191f742d59
-EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-7eb469fc055f@sha256:5e05d382b8c8750a63ab26ef2a14b02aac8a591f4aee2762cf9afb4c47df2c3e
+MONITOR_IMAGE_COMMIT=253815ff3a6e0cf09c0443e2c37a217b15697ed9
+ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-253815ff3a6e@sha256:3c858e569596538a1ede0374a12e91f37c2a5781c4d9b19af7f05e6be26c39a1
+EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-253815ff3a6e@sha256:2c30affb83cdbfd0cde90500c3967e464f2a3b902aa8a3c8a25081a6ffda2e54
 
 JUST_VERSION=1.57.0
 JUST_TARGET=x86_64-unknown-linux-musl
