@@ -1,8 +1,9 @@
 name: Tip watch
 
-# Compares the mainnet tip of the public Observatory, and the node tip it saw,
-# with a public explorer. Keeps one issue open while either is behind, which
-# notifies when it opens, and closes it once they catch up. On 2026-12-21 a
+# Checks from outside that the mainnet node and the public Observatory follow
+# the network: heights and chain against a public explorer, and the tip's age.
+# Keeps one issue open while a problem lasts, which notifies when it opens or a
+# new kind of problem appears, and closes it once they catch up. On 2026-12-21 a
 # consensus change left the node 175 blocks behind for 33 hours unnoticed.
 on:
   schedule:
@@ -44,7 +45,10 @@ jobs:
 
           report="$(./.github/scripts/tip-watch.sh)"
           state="$(head -n 1 <<<"${report}")"
-          findings="$(tail -n +2 <<<"${report}")"
+          problems="$(grep '^- ' <<<"${report}" || true)"
+          while IFS= read -r note; do
+            [[ -z "${note}" ]] || echo "::warning::${note#NOTE: }"
+          done < <(grep '^NOTE: ' <<<"${report}" || true)
           issue="$(gh issue list --state open --search "in:title \"${TITLE}\"" \
             --json number,title --jq ".[] | select(.title == env.TITLE) | .number" | head -n 1)"
 
@@ -52,19 +56,32 @@ jobs:
             STATE=ok)
               echo "The mainnet tip is current."
               if [[ -n "${issue}" ]]; then
-                gh issue close "${issue}" --comment "Caught up: the node and the Observatory are within 2 blocks of the explorer."
+                gh issue close "${issue}" --comment "Caught up: the node and the Observatory are within 2 blocks of the explorer, on its chain, and the tip is recent."
               fi
               ;;
             STATE=hold)
-              echo "Nothing to change: a lag between the thresholds, or the explorer did not answer."
+              echo "Nothing to change: a lag between the thresholds, or a check could not run."
               ;;
             STATE=alert)
               body="$(printf '%s\n\n%s\n\n%s\n' \
-                "The eCash mainnet monitor is behind:" \
-                "${findings}" \
-                "Reported by the tip-watch workflow at $(date -u '+%F %H:%M') UTC. It checks every 30 minutes and closes this issue once the node and the Observatory are within 2 blocks of the explorer.")"
+                "The eCash mainnet monitor is not following the network:" \
+                "${problems}" \
+                "Reported by the tip-watch workflow at $(date -u '+%F %H:%M') UTC. It checks every 30 minutes and closes this issue once the node and the Observatory are within 2 blocks of the explorer, on its chain, with a recent tip.")"
               echo "${body}"
               if [[ -n "${issue}" ]]; then
+                # Editing the body notifies nobody: a kind of problem the issue
+                # does not show yet also gets a comment.
+                old_body="$(gh issue view "${issue}" --json body --jq .body | tr -d '\r')"
+                new_problems=""
+                while IFS= read -r problem; do
+                  heading="$(grep -oE '^- \*\*[^*]+\*\*' <<<"${problem}" || true)"
+                  if [[ -n "${heading}" ]] && ! grep -qF -- "${heading}" <<<"${old_body}"; then
+                    new_problems+="${problem}"$'\n'
+                  fi
+                done <<<"${problems}"
+                if [[ -n "${new_problems}" ]]; then
+                  gh issue comment "${issue}" --body "$(printf '%s\n\n%s' "A new problem:" "${new_problems}")"
+                fi
                 gh issue edit "${issue}" --body "${body}"
               else
                 gh issue create --title "${TITLE}" --body "${body}"

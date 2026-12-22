@@ -55,14 +55,19 @@ jobs:
           echo "${body}"
 
           if [[ -n "${issue}" ]]; then
-            # Editing the body notifies nobody, so a new consensus change also
-            # gets a comment.
-            old_body="$(gh issue view "${issue}" --json body --jq .body)"
-            consensus="$(grep -F 'consensus change' <<<"${findings}" || true)"
-            if [[ -n "${consensus}" ]] && ! grep -qF -- "${consensus}" <<<"${old_body}"; then
-              gh issue comment "${issue}" --body "$(printf '%s\n\n%s\n' \
-                "A newer eCash node release changes consensus:" \
-                "$(awk '/consensus change/ { keep = 1; print; next } keep && /^  - / { print; next } { keep = 0 }' <<<"${findings}")")"
+            # Editing the body notifies nobody, so a consensus finding the issue
+            # does not show yet (a commit, the consensus files touched, a rebase
+            # or an unchecked tag) also gets a comment. The header line names
+            # the newest tag, so it is not compared.
+            old_body="$(gh issue view "${issue}" --json body --jq .body | tr -d '\r')"
+            consensus_lines="$(awk 'index($0, "- ⚠️ **eCash node, consensus change**") == 1 { keep = 1; next }
+              keep && /^  / { print; next } { keep = 0 }' <<<"${findings}")"
+            new_lines="$(grep -vxF -f <(printf '%s\n' "${old_body}") <<<"${consensus_lines}" | grep -v '^  (and ' || true)"
+            if [[ -n "${new_lines}" ]]; then
+              gh issue comment "${issue}" --body "$(printf '%s\n\n%s\n%s\n' \
+                "A newer eCash node release may change consensus:" \
+                "$(grep -F -- '- ⚠️ **eCash node, consensus change**' <<<"${findings}")" \
+                "${new_lines}")"
             fi
             gh issue edit "${issue}" --body "${body}"
           else
