@@ -5,7 +5,7 @@ RELEASE_STATUS=ready
 # Reviewed mainnet lock reference. On the mainnet host the active VERSIONS.lock
 # must match these immutable network and artifact values.
 LOCK_FORMAT=5
-LOCKED_AT=2026-12-16
+LOCKED_AT=2026-12-22
 
 NETWORK_ID=mainnet
 ECASH_NODE_CHAIN=main
@@ -20,18 +20,21 @@ ECASH_TIP_HEIGHT_URL=none
 ECASH_EXPECTED_DATA_BYTES=1200000000000
 ECASH_MIN_FREE_PERCENT=20
 
-# Official eCash mainnet source and image reviewed on 2026-12-09: release
-# ecash-v1.2.0-core32.1 (c8474e0), the same eCash commits as
-# ecash-v1.1.0-core31.1 (5bd8690, the previous pin) rebased onto Bitcoin Core
-# v32.1, up to the 288-block dampened retarget from the fork height. master was
-# rewritten to it; 5bd8690 survives only as its tag. The node's CI built it as
-# latest and as the immutable sha- tag pinned here (same digest); it reports
-# "eCash daemon version v1.2.0 (Bitcoin Core v32.1.0)", and getnetworkinfo
+# Official eCash mainnet source and image reviewed on 2026-12-22: release
+# ecash-v1.4.0-core32.1 (6d69264), which follows ecash-v1.2.0-core32.1 (c8474e0,
+# the previous pin) with two consensus changes from height 987840:
+# - ecash-v1.3.0 (fbe09f6a): ASERTI3-2D difficulty adjustment, a hard fork.
+#   v1.2.0 rejects block 987840 and every block after it.
+# - ecash-v1.4.0 (24e57e1e): coinbases from 987840 on need 4032 confirmations,
+#   a soft fork. v1.3.0 and v1.4.0 can disagree from 987940, so v1.3.0 is not
+#   enough either.
+# The node's CI built the immutable sha- tag pinned here. It reports
+# "eCash daemon version v1.4.0 (Bitcoin Core v32.1.0)", and getnetworkinfo
 # still gives the Core version, hence the expected major 32.
 ECASH_NODE_REPO=https://github.com/ecash-com/bitcoin.git
 ECASH_NODE_BRANCH=master
-ECASH_NODE_COMMIT=c8474e0b4f2be9b470c46598a5a6a3e55a85b765
-ECASH_NODE_IMAGE=ghcr.io/ecash-com/bitcoin:sha-c8474e0@sha256:1b78b2d0d1899ccaf87c9f5d41c8b006a5c8c9931c0d36b8b7ffdcc7e62ce222
+ECASH_NODE_COMMIT=6d692649d7241047e9d6435f3b194498013c7fd6
+ECASH_NODE_IMAGE=ghcr.io/ecash-com/bitcoin:sha-6d69264@sha256:efbc81a4eabf7cd76b1e99885cee44cf72c5192833b8f6d8b440c7b1b545aed6
 ECASH_NODE_EXPECTED_VERSION=32
 
 ENFORCER_REPO=https://github.com/LayerTwo-Labs/bip300301_enforcer.git
