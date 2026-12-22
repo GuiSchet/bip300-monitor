@@ -40,8 +40,21 @@ node_tag="$(git ls-remote --tags --refs "${node_repo}" 'refs/tags/ecash-v*' |
 [[ -n "${node_tag}" ]] || { echo "no ecash-v* tag in ${node_repo}" >&2; exit 1; }
 node_tag_commit="$(tag_commit "${node_repo}" "${node_tag}")"
 if [[ "${node_tag_commit}" != "${node_commit}" ]]; then
-    printf -- '- **eCash node**: newest tag `%s` is `%s`; the lock pins `%s`.\n' \
-        "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}"
+    node_slug="${node_repo#https://github.com/}"
+    node_slug="${node_slug%.git}"
+    # eCash ships consensus changes, with an activation height, as ordinary
+    # releases: ecash-v1.3.0 set a hard fork 11 days ahead.
+    consensus="$(gh api "repos/${node_slug}/compare/${node_commit}...${node_tag_commit}" \
+        --jq '.commits[] | select(.commit.message | test("^consensus"; "i"))
+              | "  - `\(.sha[0:8])` \(.commit.message | split("\n")[0])"')"
+    if [[ -n "${consensus}" ]]; then
+        printf -- '- ⚠️ **eCash node, consensus change**: newest tag `%s` is `%s`; the lock pins `%s`. Check each activation height against the tip: https://github.com/%s/compare/%s...%s\n%s\n' \
+            "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}" \
+            "${node_slug}" "${node_commit:0:12}" "${node_tag_commit:0:12}" "${consensus}"
+    else
+        printf -- '- **eCash node**: newest tag `%s` is `%s`; the lock pins `%s`.\n' \
+            "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}"
+    fi
 fi
 
 enforcer_repo="$(lock_value ENFORCER_REPO)"
@@ -53,6 +66,9 @@ enforcer_tag_commit="$(tag_commit "${enforcer_repo}" "${enforcer_tag}")"
 if [[ "${enforcer_tag_commit}" != "${enforcer_commit}" ]]; then
     printf -- '- **Enforcer**: latest release `%s` is `%s`; the lock pins `%s`.\n' \
         "${enforcer_tag}" "${enforcer_tag_commit:0:12}" "${enforcer_commit:0:12}"
+    # The release notes say when an upgrade needs a resync.
+    gh api "repos/${enforcer_slug}/releases/tags/${enforcer_tag}" --jq '.body' |
+        tr -d '\r' | grep -i '^upgrading' | sed 's/^/  - /' || true
 fi
 
 # POSTGRES_IMAGE=docker.io/library/postgres:18.7-alpine@sha256:...
