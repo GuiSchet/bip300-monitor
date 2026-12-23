@@ -235,12 +235,14 @@ and the 4032-block coinbase maturity from height `987840`; image pinned by its
 `sha-` tag; `ECASH_NODE_EXPECTED_VERSION=32`), the fork
 height `973728`, magic `eca5dcb7`, the mainnet peers, the height-`965000`
 snapshot with both of its hashes, the monitor images built from `253815f`, NATS `2.14.10`, and
-the enforcer v1.0.1 `9c82499` (v1.0.0's `ENFORCER_NETWORK_ARG=--fork=ecash`
+the enforcer v1.1.0 `b743632` (v1.0.0's `ENFORCER_NETWORK_ARG=--fork=ecash`
 from #666, mempool re-sync from #662 and eCash withdrawal thresholds
-12096/6048 from #685, plus Bitcoin Core 32 support from #693; v1.0.0 refuses a
-Core 32 node, and commits before it such as `d9d9ba8` apply Bitcoin's
-thresholds on mainnet), listed in `proto/upstream/README.md` after
-`check-proto-vendor.sh --online`. It leaves as
+12096/6048 from #685; Bitcoin Core 32 support from #693 in v1.0.1; a resync
+instead of invalidating a block during startup from #717 and separate deposit
+sequence numbers from #696 in v1.1.0, which needs its `validator` directory
+deleted when it replaces v1.0.x; v1.0.0 refuses a Core 32 node, and commits
+before it such as `d9d9ba8` apply Bitcoin's thresholds on mainnet), listed in
+`proto/upstream/README.md` after `check-proto-vendor.sh --online`. It leaves as
 `REPLACE_WITH_` only what did not exist yet, which `check-lock.sh` listed:
 `ECASH_ACTIVATION_BLOCK_HASH`, the hash of block `973728`.
 

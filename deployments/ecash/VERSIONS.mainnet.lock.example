@@ -39,14 +39,20 @@ ECASH_NODE_EXPECTED_VERSION=32
 
 ENFORCER_REPO=https://github.com/LayerTwo-Labs/bip300301_enforcer.git
 ENFORCER_BRANCH=master
-# Enforcer v1.0.1 (2026-10-29): v1.0.0 (--fork from #666, the mempool re-sync
-# from #662, and eCash mainnet's own withdrawal thresholds, 12096/6048, from
-# #685) plus support for Bitcoin Core 32 (#693: supported majors 32/31/30 and
-# the bitcoin-jsonrpsee client for v32.1). v1.0.0 refuses a Core 32 node.
-# Earlier commits, d9d9ba8 included, apply Bitcoin's 26300/13150 on mainnet.
-ENFORCER_UPSTREAM_REVIEWED_COMMIT=9c82499f91a010e22e3f31755b3799d7da246895
-ENFORCER_COMMIT=9c82499f91a010e22e3f31755b3799d7da246895
-ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-9c82499f91a0@sha256:3f03856a37ce6897127577a4aae58299c416121bcd4c3faf5e9aa4fab144d404
+# Enforcer v1.1.0 (2026-12-22): v1.0.1 plus a resync, instead of
+# invalidateblock, for a valid block that does not extend its tip while it
+# starts (#717); its own sequence number for each deposit, where two deposits
+# in one block shared one (#696); block file commitment checks (#719). Moving
+# from v1.0.x deletes <data-dir>/ecash/mainnet/validator, which re-syncs, and
+# keeps wallet. v1.0.1 (2026-10-29) is v1.0.0 (--fork from #666, the mempool
+# re-sync from #662, and eCash mainnet's own withdrawal thresholds,
+# 12096/6048, from #685) plus support for Bitcoin Core 32 (#693: supported
+# majors 32/31/30 and the bitcoin-jsonrpsee client for v32.1). v1.0.0 refuses
+# a Core 32 node. Earlier commits, d9d9ba8 included, apply Bitcoin's
+# 26300/13150 on mainnet.
+ENFORCER_UPSTREAM_REVIEWED_COMMIT=b743632aedd3d8a3db8629dff360956e3d4a3cdb
+ENFORCER_COMMIT=b743632aedd3d8a3db8629dff360956e3d4a3cdb
+ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-b743632aedd3@sha256:d6d791c198b3b023fc46f5453dc684971193d0f8fbf7cff8c8409a4dcf0708ce
 ENFORCER_NETWORK_ARG=--fork=ecash
 ENFORCER_API_NETWORK=NETWORK_MAINNET
 
