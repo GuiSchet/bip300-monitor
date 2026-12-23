@@ -40,8 +40,53 @@ node_tag="$(git ls-remote --tags --refs "${node_repo}" 'refs/tags/ecash-v*' |
 [[ -n "${node_tag}" ]] || { echo "no ecash-v* tag in ${node_repo}" >&2; exit 1; }
 node_tag_commit="$(tag_commit "${node_repo}" "${node_tag}")"
 if [[ "${node_tag_commit}" != "${node_commit}" ]]; then
-    printf -- '- **eCash node**: newest tag `%s` is `%s`; the lock pins `%s`.\n' \
-        "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}"
+    node_slug="${node_repo#https://github.com/}"
+    node_slug="${node_slug%.git}"
+    range="repos/${node_slug}/compare/${node_commit}...${node_tag_commit}"
+    compare_url="https://github.com/${node_slug}/compare/${node_commit:0:12}...${node_tag_commit:0:12}"
+    # eCash ships consensus changes, with an activation height, as ordinary
+    # releases: ecash-v1.3.0 set a hard fork 11 days ahead. Flag a release
+    # that touches consensus code, or whose commit subjects name a consensus
+    # change; v1.2.0's rules had no `consensus:` prefix.
+    jq_meta='[.status, (.total_commits | tostring), ((.files // []) | length | tostring),
+        ([(.files // [])[].filename
+          | select(test("^src/(consensus/|pow\\.(cpp|h)$|validation\\.cpp$|(kernel/)?chainparams\\.cpp$|script/interpreter\\.cpp$|deploymentinfo\\.cpp$)"))]
+         | join(", "))] | @tsv'
+    jq_commits='.commits[] | (.commit.message | split("\n")[0]) as $subject
+        | select($subject | test("consensus|hard ?fork|soft ?fork|retarget|difficulty|activat|asert|maturity|replay|fork height"; "i"))
+        | "  - `\(.sha[0:8])` \($subject)"'
+    flagged=()
+    if meta="$(gh api "${range}?per_page=1" --jq "${jq_meta}" 2>&1)" &&
+        commits="$(gh api --paginate "${range}?per_page=100" --jq "${jq_commits}" 2>&1)"; then
+        IFS=$'\t' read -r status total file_count files <<<"${meta}"
+        if [[ "${status}" == diverged ]]; then
+            flagged+=("  - not a descendant of the pin (a rebase, ${total} commits): read the release notes")
+        fi
+        if [[ -n "${files}" ]]; then
+            flagged+=("  - touches consensus code: ${files}")
+        elif ((file_count >= 300)); then
+            flagged+=("  - changes ${file_count}+ files, more than the compare lists: check consensus code by hand")
+        fi
+        if [[ -n "${commits}" ]]; then
+            # Newest first: on a rebase, the node's own commits sit on top of Core's.
+            mapfile -t subjects < <(tac <<<"${commits}")
+            flagged+=("${subjects[@]:0:12}")
+            if ((${#subjects[@]} > 12)); then
+                flagged+=("  (and $((${#subjects[@]} - 12)) more matching commits in the compare)")
+            fi
+        fi
+    else
+        error="$(grep -o 'gh: .*' <<<"${meta:-} ${commits:-}" | tail -n 1 || true)"
+        flagged+=("  - commits of \`${node_tag}\` not checked: the comparison failed (${error:-no answer}); read them by hand")
+    fi
+    if ((${#flagged[@]} > 0)); then
+        printf -- '- ⚠️ **eCash node, consensus change**: newest tag `%s` is `%s`; the lock pins `%s`. Check each activation height against the tip: %s\n' \
+            "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}" "${compare_url}"
+        printf '%s\n' "${flagged[@]}"
+    else
+        printf -- '- **eCash node**: newest tag `%s` is `%s`; the lock pins `%s`.\n' \
+            "${node_tag}" "${node_tag_commit:0:12}" "${node_commit:0:12}"
+    fi
 fi
 
 enforcer_repo="$(lock_value ENFORCER_REPO)"
@@ -53,6 +98,19 @@ enforcer_tag_commit="$(tag_commit "${enforcer_repo}" "${enforcer_tag}")"
 if [[ "${enforcer_tag_commit}" != "${enforcer_commit}" ]]; then
     printf -- '- **Enforcer**: latest release `%s` is `%s`; the lock pins `%s`.\n' \
         "${enforcer_tag}" "${enforcer_tag_commit:0:12}" "${enforcer_commit:0:12}"
+    # The release notes say when an upgrade needs a resync. Collect them from
+    # every release after the pinned commit, not only the latest, so a skipped
+    # release's resync is not lost.
+    pinned_date="$(gh api "repos/${enforcer_slug}/commits/${enforcer_commit}" --jq .commit.committer.date 2>/dev/null || true)"
+    pinned_tags="$(git ls-remote --tags "${enforcer_repo}" |
+        awk -v c="${enforcer_commit}" '$1 == c { sub("refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2 }' |
+        jq -R . | jq -sc . || echo '[]')"
+    jq_upgrading='.[] | select(.draft | not)
+        | select(.published_at > "'"${pinned_date:-9999}"'" or .tag_name == "'"${enforcer_tag}"'")
+        | select(.tag_name as $t | '"${pinned_tags:-[]}"' | index([$t]) | not)
+        | .tag_name as $t | (.body // "") | gsub("\r"; "") | split("\n")[]
+        | select(test("^[#*[:space:]]*upgrading"; "i")) | "  - `\($t)`: \(.)"'
+    gh api --paginate "repos/${enforcer_slug}/releases?per_page=100" --jq "${jq_upgrading}" 2>/dev/null || true
 fi
 
 # POSTGRES_IMAGE=docker.io/library/postgres:18.7-alpine@sha256:...
