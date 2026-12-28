@@ -14,9 +14,9 @@ ECASH_NODE_P2P_PORT=8533
 ECASH_NODE_RPC_PORT=8532
 ECASH_NODE_ZMQ_PORT=29000
 ECASH_PUBLIC_PEERS=seed.ecash.ninja:8533,seed.bip300.xyz:8533,seed.ecash.drivecha.in:8533,seed.ecash.zuexeuz.net:8533,seed.ecash.eu.com:8533
-# Advisory only (preflight warns when it is down). No public mainnet explorer
-# confirmed on 2026-10-20; pin its /blocks/tip/height once one exists.
-ECASH_TIP_HEIGHT_URL=none
+# Advisory only (preflight prints the public tip and warns when it is down).
+# The explorer.ecash.ninja mainnet explorer, the same source tip-watch uses.
+ECASH_TIP_HEIGHT_URL=https://explorer.ecash.ninja/api/blocks/tip/height
 ECASH_EXPECTED_DATA_BYTES=1200000000000
 ECASH_MIN_FREE_PERCENT=20
 
@@ -56,7 +56,7 @@ ENFORCER_IMAGE=docker.io/guischet/bip300-enforcer-official:sha-b743632aedd3@sha2
 ENFORCER_NETWORK_ARG=--fork=ecash
 ENFORCER_API_NETWORK=NETWORK_MAINNET
 
-NATS_IMAGE=docker.io/library/nats:2.14.10-alpine@sha256:311da47e2f31c26e99c623cd78d486a1e8ab039c49b32652770bb91a4f70512e
+NATS_IMAGE=docker.io/library/nats:2.15.4-alpine@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
 POSTGRES_IMAGE=docker.io/library/postgres:18.7-alpine@sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015
 POSTGRES_DB=bip300_monitor
 POSTGRES_USER=bip300_monitor
@@ -65,12 +65,12 @@ POSTGRES_USER=bip300_monitor
 # Keep contract, source commit, and both immutable image
 # digests together.
 MONITOR_EVENT_CONTRACT_VERSION=9
-# Images from 253815f: 7eb469f plus #54, which stops a tip announced twice from
-# restarting the extractor. The extractor still expects the v1.0.x mainnet
-# thresholds.
-MONITOR_IMAGE_COMMIT=253815ff3a6e0cf09c0443e2c37a217b15697ed9
-ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-253815ff3a6e@sha256:3c858e569596538a1ede0374a12e91f37c2a5781c4d9b19af7f05e6be26c39a1
-EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-253815ff3a6e@sha256:2c30affb83cdbfd0cde90500c3967e464f2a3b902aa8a3c8a25081a6ffda2e54
+# Images from 655bf48: 253815f plus the #56 patch updates of bitcoin, tokio,
+# tonic and tracing. The extractor still expects the mainnet thresholds
+# 12096/6048, which enforcer v1.1.0 keeps.
+MONITOR_IMAGE_COMMIT=655bf4833a2328103f7c7cb1734d75042a940d54
+ENFORCER_EXTRACTOR_IMAGE=docker.io/guischet/bip300-enforcer-extractor:sha-655bf4833a23@sha256:71576a048e26576806a84bda83d437cff56e1e3ba247ff2bf4c1ccc7cf5dbc48
+EVENT_LOGGER_IMAGE=docker.io/guischet/bip300-event-logger:sha-655bf4833a23@sha256:0b11d31481b807df9061bd555262c4011fa5cbde34fa2943a650b3f5cd472ed7
 
 JUST_VERSION=1.57.0
 JUST_TARGET=x86_64-unknown-linux-musl

@@ -234,7 +234,7 @@ eCash commits on Bitcoin Core v32.1, with the ASERTI3-2D difficulty adjustment
 and the 4032-block coinbase maturity from height `987840`; image pinned by its
 `sha-` tag; `ECASH_NODE_EXPECTED_VERSION=32`), the fork
 height `973728`, magic `eca5dcb7`, the mainnet peers, the height-`965000`
-snapshot with both of its hashes, the monitor images built from `253815f`, NATS `2.14.10`, and
+snapshot with both of its hashes, the monitor images built from `655bf48`, NATS `2.15.4`, and
 the enforcer v1.1.0 `b743632` (v1.0.0's `ENFORCER_NETWORK_ARG=--fork=ecash`
 from #666, mempool re-sync from #662 and eCash withdrawal thresholds
 12096/6048 from #685; Bitcoin Core 32 support from #693 in v1.0.1; a resync
