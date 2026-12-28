@@ -9,7 +9,7 @@ RUN --mount=type=cache,id=official-enforcer-registry,target=/usr/local/cargo/reg
     cargo build --release --locked --jobs 2 --bin bip300301_enforcer \
     && mkdir /out && cp target/release/bip300301_enforcer /out/ \
     && strip /out/bip300301_enforcer
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 ARG ENFORCER_COMMIT
 LABEL org.opencontainers.image.source="https://github.com/LayerTwo-Labs/bip300301_enforcer" \
       org.opencontainers.image.revision="${ENFORCER_COMMIT}"
